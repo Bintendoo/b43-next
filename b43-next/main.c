@@ -7460,21 +7460,18 @@ static int b43_wireless_core_init(struct b43_wldev *dev)
 	b43_rx_lazy_init(dev);
 	/* The microcode drops longer frames, by default those over 2352
 	 * bytes: a QoS data frame with CCMP and a 2304-byte MSDU is longer.
-	 * DMA receives them into several buffers. */
+	 * DMA receives them into several buffers. The HT-PHY's wl
+	 * (7.14.164.18) writes 0x0800 here, but the units of that value are
+	 * not established; use the DMA maximum on every HT-capable PHY so a
+	 * 7935-byte A-MSDU fits the microcode limit.
+	 */
 	if ((b43_nphy_ht_enabled(dev) ||
-	     ((phy->type == B43_PHYTYPE_LCN ||
+	     ((phy->type == B43_PHYTYPE_HT ||
+	       phy->type == B43_PHYTYPE_LCN ||
 	       phy->type == B43_PHYTYPE_LCN40) && b43_ht_enabled(dev))) &&
 	    !b43_using_pio_transfers(dev))
 		b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_MAXRXFRMLEN,
 				B43_DMA_RX_MAX_FRAME_LEN);
-	/* The HT-PHY's wl (7.14.164.18) writes 0x0800 here, as on the 2.4 GHz
-	 * capture; it allows the 7935-byte A-MSDU the HT capabilities now
-	 * announce.  Not 0x1f3d, which is what wl writes on the N-PHY.
-	 */
-	else if (phy->type == B43_PHYTYPE_HT && b43_ht_enabled(dev) &&
-		 !b43_using_pio_transfers(dev))
-		b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_MAXRXFRMLEN,
-				0x0800);
 	if (dev->phy.nphy_ht)
 		b43_macstat_update(dev, false);
 	b43_ampdu_tx_restart(dev);
