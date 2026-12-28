@@ -7467,6 +7467,14 @@ static int b43_wireless_core_init(struct b43_wldev *dev)
 	    !b43_using_pio_transfers(dev))
 		b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_MAXRXFRMLEN,
 				B43_DMA_RX_MAX_FRAME_LEN);
+	/* The HT-PHY's wl (7.14.164.18) writes 0x0800 here, as on the 2.4 GHz
+	 * capture; it allows the 7935-byte A-MSDU the HT capabilities now
+	 * announce.  Not 0x1f3d, which is what wl writes on the N-PHY.
+	 */
+	else if (phy->type == B43_PHYTYPE_HT && b43_ht_enabled(dev) &&
+		 !b43_using_pio_transfers(dev))
+		b43_shm_write16(dev, B43_SHM_SHARED, B43_SHM_SH_MAXRXFRMLEN,
+				0x0800);
 	if (dev->phy.nphy_ht)
 		b43_macstat_update(dev, false);
 	b43_ampdu_tx_restart(dev);
@@ -8384,10 +8392,10 @@ static int b43_setup_bands(struct b43_wldev *dev,
 		struct ieee80211_sta_ht_cap ht_cap = { }, *ht = &ht_cap;
 
 		ht->ht_supported = true;
-		/* Every RX chain stays awake. The HT-PHY sends BCC only, and
-		 * runs 20 and 40 MHz as wl 7.14's beacons on the R6400
-		 * announce it: the short guard interval at both widths, CCK
-		 * in a 40 MHz BSS (HT capabilities 0x187f at 40 MHz, 0x083d
+		/* Every RX chain stays awake. The HT-PHY supports LDPC and runs
+		 * 20 and 40 MHz as wl 7.14's beacons on the R6400 announce it:
+		 * the short guard interval at both widths, CCK in a 40 MHz BSS
+		 * and 7935-byte A-MSDU (HT capabilities 0x987f at 40 MHz, 0x883d
 		 * at 20). The LCN40-PHY as wl 7.14's on the HP 2230 at 40 MHz:
 		 * 0x1062, A-MPDU spacing 8 us. The LCN-PHY as wl 6.30's probe
 		 * requests on the BCM4313 (the virtual CQ57): 0x182c, A-MPDU
@@ -8399,6 +8407,7 @@ static int b43_setup_bands(struct b43_wldev *dev,
 				   IEEE80211_HT_CAP_GRN_FLD |
 				   IEEE80211_HT_CAP_SUP_WIDTH_20_40 |
 				   IEEE80211_HT_CAP_SGI_40 |
+				   IEEE80211_HT_CAP_MAX_AMSDU |
 				   IEEE80211_HT_CAP_DSSSCCK40;
 		if (dev->phy.type == B43_PHYTYPE_LCN)
 			ht->cap |= IEEE80211_HT_CAP_MAX_AMSDU |
